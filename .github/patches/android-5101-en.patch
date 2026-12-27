@@ -1,0 +1,1741 @@
+diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
+index 42f9faa..b05384c 100644
+--- a/android/AndroidManifest.xml
++++ b/android/AndroidManifest.xml
+@@ -5,7 +5,7 @@
+ <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+-<application android:icon="@drawable/carpeta" android:label="Archivos" android:theme="@android:style/Theme.DeviceDefault.DayNight" android:allowBackup="false" android:requestLegacyExternalStorage="true" android:extractNativeLibs="false">
++<application android:icon="@drawable/carpeta" android:label="Files" android:theme="@android:style/Theme.DeviceDefault.DayNight" android:allowBackup="false" android:requestLegacyExternalStorage="true" android:extractNativeLibs="false">
+ <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboardHidden">
+ <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+ </activity>
+diff --git a/android/java/Acciones.java b/android/java/Acciones.java
+index 4b82452..9757b90 100644
+--- a/android/java/Acciones.java
++++ b/android/java/Acciones.java
+@@ -22,25 +22,25 @@ class Acciones {
+     Marco.Sheet s = m.new Sheet(a == null ? m.name(m.dir) : a.name);
+     m.drag.menu = s.dialog;
+     if (!m.wide && !m.back.isEmpty())
+-      s.item("Atrás", () -> m.history(true));
++      s.item("Back", () -> m.history(true));
+     if (!m.wide && !m.forward.isEmpty())
+-      s.item("Adelante", () -> m.history(false));
++      s.item("Forward", () -> m.history(false));
+     if (!m.inside()) {
+       if (m.wide && !m.virtual(m.dir))
+-        s.item("Columnas", () -> {
++        s.item("Columns", () -> {
+           m.mode = 0;
+           m.refresh();
+         });
+-      s.item("Galería", () -> {
++      s.item("Gallery", () -> {
+         m.mode = 3;
+         m.refresh();
+       });
+-      s.item("Agrupar…", () -> {
+-        Marco.Sheet groups = m.new Sheet("Agrupar");
++      s.item("Group…", () -> {
++        Marco.Sheet groups = m.new Sheet("Group");
+         for (int i = 0; i < 4; i++) {
+           int g = i;
+           groups.item((g == m.group ? "✓ " : "")
+-                  + new String[] {"Sin agrupar", "Tipo", "Fecha", "Tamaño"}[g],
++                  + new String[] {"None", "Type", "Date", "Size"}[g],
+               () -> {
+                 m.group = g;
+                 m.expanded.clear();
+@@ -52,18 +52,18 @@ class Acciones {
+         groups.open();
+       });
+     }
+-    s.item("Nueva pestaña", () -> m.tabs.add(m.dir));
++    s.item("New tab", () -> m.tabs.add(m.dir));
+     if (m.tabs.list.size() > 1)
+-      s.item("Cerrar pestaña", m.tabs::close);
++      s.item("Close tab", m.tabs::close);
+     if (!m.historyOps.undo.isEmpty())
+-      s.item("Deshacer", () -> m.historyOps.run(false));
++      s.item("Undo", () -> m.historyOps.run(false));
+     if (!m.historyOps.redo.isEmpty())
+-      s.item("Rehacer", () -> m.historyOps.run(true));
++      s.item("Redo", () -> m.historyOps.run(true));
+     if (m.local == null) {
+       s.popup();
+       return;
+     }
+-    s.item(m.multi ? "Terminar selección" : "Seleccionar varios", () -> {
++    s.item(m.multi ? "Done selecting" : "Select multiple", () -> {
+       if (m.multi)
+         m.clear();
+       else
+@@ -73,67 +73,67 @@ class Acciones {
+     s.separator();
+     if (m.inside()) {
+       if (!m.selected.isEmpty())
+-        s.item("Extraer selección", () -> Comprimido.extract(m));
++        s.item("Extract selected", () -> Comprimido.extract(m));
+       if (a != null && a.folder)
+-        s.item("Abrir en pestaña nueva", () -> m.tabs.add(a.file));
+-      s.item("Apariencia…", this::appearance);
++        s.item("Open in new tab", () -> m.tabs.add(a.file));
++      s.item("Appearance…", this::appearance);
+       s.popup();
+       return;
+     }
+     if (m.bin()) {
+       if (!m.selected.isEmpty()) {
+-        s.item("Restaurar", () -> batch("restore", m.selected, null));
+-        s.item("Eliminar definitivamente…", () -> confirm(new ArrayList<>(m.selected)));
++        s.item("Restore", () -> batch("restore", m.selected, null));
++        s.item("Delete permanently…", () -> confirm(new ArrayList<>(m.selected)));
+       }
+-      s.item("Vaciar Papelera…", () -> confirm(null));
++      s.item("Empty Trash…", () -> confirm(null));
+     } else {
+       if (!m.selected.isEmpty()) {
+-        s.item("Etiquetas…", m.tags::edit);
++        s.item("Tags…", m.tags::edit);
+         if (m.selected.size() > 1) {
+-          s.item("Renombrar varios…", this::rename);
+-          s.item("Compartir…", this::share);
++          s.item("Batch rename…", this::rename);
++          s.item("Share…", this::share);
+         }
+-        s.item("Copiar", () -> clipboard(false));
+-        s.item("Cortar", () -> clipboard(true));
+-        s.item("Duplicar", () -> batch("duplicate", m.selected, null));
+-        s.item("Enviar a la Papelera", () -> batch("trash", m.selected, null));
++        s.item("Copy", () -> clipboard(false));
++        s.item("Cut", () -> clipboard(true));
++        s.item("Duplicate", () -> batch("duplicate", m.selected, null));
++        s.item("Move to Trash", () -> batch("trash", m.selected, null));
+       }
+       if (a != null && m.selected.size() == 1) {
+         s.separator();
+-        s.item("Renombrar…",
++        s.item("Rename…",
+             ()
+-                -> m.input("Renombrar", a.name,
++                -> m.input("Rename", a.name,
+                     n -> one("move", a.file, new File(a.file.getParentFile(), n))));
+         if (a.folder)
+-          s.item("Abrir en pestaña nueva", () -> m.tabs.add(a.file));
++          s.item("Open in new tab", () -> m.tabs.add(a.file));
+         if (!a.folder) {
+-          s.item("Vista rápida", () -> m.quick.show(a));
+-          s.item("Abrir con…", () -> open(a, false));
+-          s.item("Compartir…", () -> open(a, true));
++          s.item("Quick preview", () -> m.quick.show(a));
++          s.item("Open with…", () -> open(a, false));
++          s.item("Share…", () -> open(a, true));
+           if (Reglas.comprimido(a.name)) {
+-            s.item("Explorar contenido", () -> m.go(a.file));
+-            s.item("Extraer en carpeta",
++            s.item("Browse contents", () -> m.go(a.file));
++            s.item("Extract to folder",
+                 ()
+                     -> one(
+-                        "extract", a.file, new File(a.file.getParentFile(), a.name + " extraído")));
++                        "extract", a.file, new File(a.file.getParentFile(), a.name + " extracted")));
+           }
+         }
+         for (String ext : new String[] {"zip", "7z"})
+-          s.item("Comprimir en " + ext.toUpperCase(Locale.ROOT),
++          s.item("Compress to " + ext.toUpperCase(Locale.ROOT),
+               () -> one(ext, a.file, new File(a.file.getParentFile(), a.name + "." + ext)));
+-        s.item("Información", () -> info(a));
++        s.item("Info", () -> info(a));
+       }
+       s.separator();
+       if (!m.virtual(m.dir)) {
+         if (!m.clip.isEmpty())
+-          s.item("Pegar aquí", this::paste);
+-        s.item("Nueva carpeta…",
++          s.item("Paste here", this::paste);
++        s.item("New folder…",
+             ()
+-                -> m.input("Nueva carpeta", "Carpeta sin título",
++                -> m.input("New folder", "Untitled folder",
+                     n -> one("mkdir", m.dir, new File(m.dir, n))));
+         String key = m.dir.getPath();
+         boolean exists = m.prefs.contains(key);
+-        s.item(exists ? "Quitar de Favoritos" : "Añadir a Favoritos", () -> {
++        s.item(exists ? "Remove from Favorites" : "Add to Favorites", () -> {
+           SharedPreferences.Editor ed = m.prefs.edit();
+           if (exists)
+             ed.remove(key);
+@@ -145,16 +145,16 @@ class Acciones {
+       }
+     }
+     if (!m.bin())
+-      s.item(m.hidden ? "Ocultar archivos ocultos" : "Mostrar archivos ocultos", () -> {
++      s.item(m.hidden ? "Hide hidden files" : "Show hidden files", () -> {
+         m.hidden = !m.hidden;
+         m.refresh();
+       });
+-    s.item("Apariencia…", this::appearance);
+-    s.item("Acerca de", m::about);
++    s.item("Appearance…", this::appearance);
++    s.item("About", m::about);
+     s.popup();
+   }
+   void appearance() {
+-    Marco.Sheet s = m.new Sheet("Apariencia");
++    Marco.Sheet s = m.new Sheet("Appearance");
+     for (String modo : new String[] {Tema.CLARO, Tema.OSCURO, Tema.AUTO}) {
+       s.item((modo.equals(m.modoTema) ? "✓ " : "") + Tema.etiqueta(modo), () -> {
+         m.guardarTema(modo);
+@@ -168,7 +168,7 @@ class Acciones {
+     m.cut = move;
+     m.clear();
+     m.refresh();
+-    m.msg("Elige el destino y pulsa Pegar");
++    m.msg("Choose a destination and tap Paste");
+   }
+   void paste() {
+     batch(m.cut ? "move" : "copy", m.clip, m.dir);
+@@ -188,9 +188,9 @@ class Acciones {
+       i.setDataAndType(uri, type);
+     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+     try {
+-      m.startActivity(Intent.createChooser(i, share ? "Compartir" : "Abrir con"));
++      m.startActivity(Intent.createChooser(i, share ? "Share" : "Open with"));
+     } catch (Exception e) {
+-      m.msg("No hay una aplicación compatible");
++      m.msg("No compatible app found");
+     }
+   }
+   View preview(Entrada a) {
+@@ -222,10 +222,10 @@ class Acciones {
+             m.runOnUiThread(
+                 ()
+                     -> text.setText(
+-                        t.contains("\0") || t.contains("�") ? "Sin vista previa de texto" : t));
++                        t.contains("\0") || t.contains("�") ? "No text preview available" : t));
+           }
+       } catch (Exception e) {
+-        m.runOnUiThread(() -> text.setText("Vista previa no disponible"));
++        m.runOnUiThread(() -> text.setText("Preview unavailable"));
+       }
+     });
+     return m.scroll(l);
+@@ -237,7 +237,7 @@ class Acciones {
+   String all = "";
+   void job(String name, Task task) {
+     if (!Trabajo.estado.iniciar()) {
+-      m.msg("Ya hay una operación en curso");
++      m.msg("An operation is already running");
+       return;
+     }
+ 
+@@ -251,11 +251,11 @@ class Acciones {
+           try {
+             m.startForegroundService(new Intent(m, Trabajo.class));
+           } catch (IllegalStateException | SecurityException e) {
+-            m.msg("No se pudo iniciar el servicio");
++            m.msg("Could not start background service");
+           }
+         }
+         long n = Motor.control(2);
+-        m.progress.setText(canceled ? "Cancelando…" : name + " · " + m.bytes(n) + " · Cancelar");
++        m.progress.setText(canceled ? "Canceling…" : name + " · " + m.bytes(n) + " · Cancel");
+         m.progress.setVisibility(View.VISIBLE);
+         handler.postDelayed(this, 300);
+       }
+@@ -282,9 +282,9 @@ class Acciones {
+             return;
+           m.enter(m.dir);
+           Marco.Sheet error =
+-              m.new Sheet(canceled ? "Operación cancelada" : "No se pudo completar");
++              m.new Sheet(canceled ? "Operation canceled" : "Could not complete operation");
+           error.body.addView(m.label(String.valueOf(e.getMessage())));
+-          error.action("Cerrar", () -> {});
++          error.action("Close", () -> {});
+           error.open();
+         });
+       }
+@@ -295,16 +295,16 @@ class Acciones {
+       return all;
+     BlockingQueue<String> answer = new ArrayBlockingQueue<>(1);
+     m.runOnUiThread(() -> {
+-      Marco.Sheet s = m.new Sheet("Ya existe " + f.getName());
++      Marco.Sheet s = m.new Sheet("Already exists: " + f.getName());
+       s.body.addView(m.label(f.getPath()
+-          + "\nReemplazar sustituye todo el contenido del destino. No se puede deshacer."));
++          + "\nReplace overwrites the entire destination. This cannot be undone."));
+       CheckBox apply = new CheckBox(m.ui);
+-      apply.setText("Aplicar a todos");
+-      apply.setContentDescription("Aplicar a todos");
++      apply.setText("Apply to all");
++      apply.setContentDescription("Apply to all");
+       apply.setTextColor(m.ink);
+       m.estiloCheck(apply, m.blue);
+       s.body.addView(apply);
+-      String[] labels = {"Reemplazar", "Conservar ambos", "Omitir"};
++      String[] labels = {"Replace", "Keep both", "Skip"};
+       int i = 0;
+       for (String key : new String[] {"replace", "both", "skip"})
+         s.action(labels[i++], () -> {
+@@ -323,20 +323,20 @@ class Acciones {
+       if (a != null)
+         return a;
+     }
+-    throw new IOException("Ventana cerrada");
++    throw new IOException("Window closed");
+   }
+   void batch(String action, Collection<File> files, File destination) {
+     List<File> items = new ArrayList<>(files);
+     boolean paste = files == m.clip || action.equals("drop");
+-    job("Procesando " + items.size() + " elementos", () -> {
++    job("Processing " + items.size() + " items", () -> {
+       if (paste
+           && (!destination.isDirectory() || !destination.equals(destination.getCanonicalFile())))
+-        throw new IOException("Destino no disponible");
++        throw new IOException("Destination unavailable");
+       List<File> completed = new ArrayList<>();
+       Map<String, Map<File, File>> changes = new LinkedHashMap<>();
+       for (File src : items) {
+         if (canceled)
+-          throw new IOException("Se conservan las operaciones terminadas.");
++          throw new IOException("Completed operations were kept.");
+         String kind = action.equals("drop")
+             ? (Estado.mover(src, destination, m.home) ? "move" : "copy")
+             : action;
+@@ -359,12 +359,12 @@ class Acciones {
+         }
+         try {
+           if (Reglas.bloqueado(src.getPath()) || Reglas.bloqueado(dst.getPath()))
+-            throw new IOException("Android restringe esta ubicación");
++            throw new IOException("Android restricts this location");
+           Object r = Motor.call(op, src, dst.getPath(), policy);
+           if ("conflict".equals(r)) {
+             policy = resolve(dst);
+             if (canceled)
+-              throw new IOException("Se conservan los cambios anteriores.");
++              throw new IOException("Previous changes were kept.");
+             if (policy.equals("skip"))
+               continue;
+             r = Motor.call(op, src, dst.getPath(), policy);
+@@ -406,7 +406,7 @@ class Acciones {
+     return ((Number) Motor.call("size", f, "", "")).longValue();
+   }
+   void confirm(List<File> initial) {
+-    job("Calculando tamaño", () -> {
++    job("Calculating size", () -> {
+       List<File> files = new ArrayList<>();
+       if (initial == null) {
+         List<Entrada> entries = new ArrayList<>();
+@@ -419,12 +419,12 @@ class Acciones {
+       long bytes = total;
+       return () -> {
+         if (files.isEmpty()) {
+-          m.msg("Papelera vacía");
++          m.msg("Trash is empty");
+           return;
+         }
+-        Marco.Sheet s = m.new Sheet("¿Eliminar definitivamente? No se puede deshacer.");
+-        s.body.addView(m.label(files.size() + " elementos · " + m.bytes(bytes)));
+-        s.action("Eliminar", () -> job("Eliminando", () -> {
++        Marco.Sheet s = m.new Sheet("Delete permanently? This cannot be undone.");
++        s.body.addView(m.label(files.size() + " items · " + m.bytes(bytes)));
++        s.action("Delete", () -> job("Deleting", () -> {
+           for (File f : files) {
+             Motor.call("delete", f, "", "");
+             m.tags.remove(f);
+@@ -432,13 +432,13 @@ class Acciones {
+           }
+           return () -> m.enter(m.dir);
+         }));
+-        s.action("Cancelar", () -> {});
++        s.action("Cancel", () -> {});
+         s.open();
+       };
+     });
+   }
+   void info(Entrada a) {
+-    job("Información", () -> {
++    job("Info", () -> {
+       long size = size(a.file);
+       return () -> {
+         Marco.Sheet s = m.new Sheet(a.name);
+@@ -449,14 +449,14 @@ class Acciones {
+   }
+   void folder() {
+     File parent = m.dir;
+-    m.input("Nueva carpeta", "Carpeta sin título", n -> one("mkdir", parent, new File(parent, n)));
++    m.input("New folder", "Untitled folder", n -> one("mkdir", parent, new File(parent, n)));
+   }
+   void rename() {
+     Entrada a = m.focus;
+     if (m.selected.size() > 1)
+       m.historyOps.rename();
+     else if (a != null)
+-      m.input("Renombrar", a.name, n -> one("move", a.file, new File(a.file.getParentFile(), n)));
++      m.input("Rename", a.name, n -> one("move", a.file, new File(a.file.getParentFile(), n)));
+   }
+   void share() {
+     List<File> files = new ArrayList<>(m.selected);
+@@ -471,20 +471,20 @@ class Acciones {
+           uris.add(Lectura.uri(f));
+       m.runOnUiThread(() -> {
+         if (uris.isEmpty() || uris.size() != files.size()) {
+-          m.msg("Selecciona solo archivos");
++          m.msg("Select files only");
+           return;
+         }
+         Intent intent = new Intent(Intent.ACTION_SEND_MULTIPLE)
+                             .setType("*/*")
+                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+-        ClipData data = ClipData.newRawUri("Archivos", uris.get(0));
++        ClipData data = ClipData.newRawUri("Files", uris.get(0));
+         for (int i = 1; i < uris.size(); i++) data.addItem(new ClipData.Item(uris.get(i)));
+         intent.setClipData(data);
+         intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+         try {
+-          m.startActivity(Intent.createChooser(intent, "Compartir"));
++          m.startActivity(Intent.createChooser(intent, "Share"));
+         } catch (Exception e) {
+-          m.msg("No se pudo compartir");
++          m.msg("Could not share");
+         }
+       });
+     });
+diff --git a/android/java/Arrastre.java b/android/java/Arrastre.java
+index a5aa904..afe2b0b 100644
+--- a/android/java/Arrastre.java
++++ b/android/java/Arrastre.java
+@@ -25,7 +25,7 @@ class Arrastre {
+       View v = source;
+       source = null;
+       v.startDragAndDrop(
+-          ClipData.newPlainText("Carpetas", "Archivos"), new View.DragShadowBuilder(v), this, 0);
++          ClipData.newPlainText("Folders", "Files"), new View.DragShadowBuilder(v), this, 0);
+     }
+   }
+   void scroll(View v, DragEvent event) {
+@@ -63,10 +63,10 @@ class Arrastre {
+           long moves = files.stream().filter(a -> Estado.mover(a, f, m.home)).count();
+           over = v;
+           v.setAlpha(.55f);
+-          m.status.setText((trash                          ? "Enviar a "
+-                                   : moves == files.size() ? "Mover a "
+-                                   : moves == 0            ? "Copiar a "
+-                                                           : "Mover " + moves + " y copiar "
++          m.status.setText((trash                          ? "Send to "
++                                   : moves == files.size() ? "Move to "
++                                   : moves == 0            ? "Copy to "
++                                                           : "Move " + moves + " and copy "
+                                        + (files.size() - moves) + " a ")
+               + m.name(f));
+           if (open != null && !trash) {
+diff --git a/android/java/Cambios.java b/android/java/Cambios.java
+index 68a805b..3dc3d40 100644
+--- a/android/java/Cambios.java
++++ b/android/java/Cambios.java
+@@ -20,10 +20,10 @@ class Cambios {
+           || !names.add(b.getPath().toLowerCase(Locale.ROOT))
+           || (!map.containsKey(b) && Files.exists(b.toPath(), LinkOption.NOFOLLOW_LINKS))
+           || !a.exists() || !a.equals(a.getCanonicalFile()) || !b.equals(b.getCanonicalFile()))
+-        throw new IOException("Nombre inválido, repetido u ocupado · " + b);
++        throw new IOException("Invalid, duplicate, or occupied name · " + b);
+       for (File p = a.getParentFile(); p != null; p = p.getParentFile())
+         if (map.containsKey(p))
+-          throw new IOException("Selecciona solo la carpeta superior");
++          throw new IOException("Select only the parent folder");
+       temp.put(a, new File(a.getParentFile(), ".carpetas-" + UUID.randomUUID()));
+     }
+     Deque<File[]> log = new ArrayDeque<>();
+@@ -44,7 +44,7 @@ class Cambios {
+           failed += " " + pair[0];
+         }
+       if (!failed.isEmpty())
+-        throw new IOException("Recuperación pendiente en" + failed, e);
++        throw new IOException("Recovery pending at" + failed, e);
+       throw e;
+     }
+   }
+@@ -65,16 +65,16 @@ class Cambios {
+     while (!todo.isEmpty()) {
+       File f = todo.pop();
+       if (!f.exists())
+-        throw new IOException("El elemento ya no está disponible · " + f);
++        throw new IOException("Item is no longer available · " + f);
+       BasicFileAttributes a =
+           Files.readAttributes(f.toPath(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+       if (a.isSymbolicLink())
+-        throw new IOException("Enlace no permitido");
++        throw new IOException("Symlink not allowed");
+       result.put(f, a.fileKey() + "|" + a.size() + "|" + a.lastModifiedTime());
+       if (a.isDirectory()) {
+         File[] children = f.listFiles();
+         if (children == null)
+-          throw new IOException("Carpeta inaccesible");
++          throw new IOException("Folder inaccessible");
+         Collections.addAll(todo, children);
+       }
+     }
+@@ -98,7 +98,7 @@ class Cambios {
+   }
+   Map<File, File> aplicar(List<File> roots, Traslado move) throws Exception {
+     if (stamp == null || !stamp.equals(sello(reverse.keySet())))
+-      throw new IOException("El contenido cambió. Se conserva sin cambios.");
++      throw new IOException("Contents changed. Kept unchanged.");
+     boolean copy = Arrays.asList("copy", "duplicate", "mkdir").contains(kind);
+     boolean send = copy && !undone || kind.equals("trash") && undone;
+     boolean restore = copy && undone || kind.equals("trash") && !undone;
+@@ -106,7 +106,7 @@ class Cambios {
+     try {
+       for (File a : reverse.keySet()) {
+         if (kind.equals("mkdir") && Objects.requireNonNull(a.list()).length != 0)
+-          throw new IOException("La carpeta contiene archivos");
++          throw new IOException("Folder is not empty");
+         File b = send ? Papelera.preparar(Papelera.raiz(roots, a), a)
+             : restore ? Papelera.original(a)
+                       : reverse.get(a);
+@@ -115,7 +115,7 @@ class Cambios {
+       if (plan.size() == 1) {
+         File a = plan.keySet().iterator().next(), b = plan.get(a);
+         if (b.exists() || !b.equals(b.getCanonicalFile()))
+-          throw new IOException("Destino ocupado o inválido · " + b);
++          throw new IOException("Destination occupied or invalid · " + b);
+         move.mover(a, b);
+       } else
+         lote(plan, move);
+diff --git a/android/java/Comprimido.java b/android/java/Comprimido.java
+index a722ba4..764928c 100644
+--- a/android/java/Comprimido.java
++++ b/android/java/Comprimido.java
+@@ -30,6 +30,6 @@ class Comprimido {
+     JSONArray paths = new JSONArray();
+     for (File f : m.selected) paths.put(m.archive.toPath().relativize(f.toPath()).toString());
+     m.ops.one("partial:" + paths, m.archive,
+-        new File(m.archive.getParentFile(), m.archive.getName() + " extraído"));
++        new File(m.archive.getParentFile(), m.archive.getName() + " extracted"));
+   }
+ }
+diff --git a/android/java/Controles.java b/android/java/Controles.java
+index c2c9102..0efd004 100644
+--- a/android/java/Controles.java
++++ b/android/java/Controles.java
+@@ -25,7 +25,7 @@ final class Controles implements SeekBar.OnSeekBarChangeListener {
+     barra.setThumbTintList(android.content.res.ColorStateList.valueOf(m.blue));
+     barra.setProgressTintList(android.content.res.ColorStateList.valueOf(m.blue));
+     barra.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(m.tema.line));
+-    barra.setContentDescription("Posición de reproducción");
++    barra.setContentDescription("Playback position");
+     barra.setOnSeekBarChangeListener(this);
+     tiempos.addView(actual);
+     m.flex(tiempos, barra);
+@@ -35,10 +35,10 @@ final class Controles implements SeekBar.OnSeekBarChangeListener {
+     LinearLayout botones = m.box(true);
+     botones.setGravity(Gravity.CENTER);
+     TextView atras = m.button("−10 s", () -> saltar(-10000));
+-    atras.setContentDescription("Retroceder 10 segundos");
++    atras.setContentDescription("Rewind 10 seconds");
+     TextView adelante = m.button("+10 s", () -> saltar(10000));
+-    adelante.setContentDescription("Avanzar 10 segundos");
+-    accion = m.button("Pausar", this::alternar);
++    adelante.setContentDescription("Forward 10 seconds");
++    accion = m.button("Pause", this::alternar);
+     botones.addView(atras);
+     botones.addView(accion);
+     botones.addView(adelante);
+@@ -90,7 +90,7 @@ final class Controles implements SeekBar.OnSeekBarChangeListener {
+       barra.setProgress(terminado ? barra.getMax() : video.getCurrentPosition());
+       actual.setText(Reglas.tiempo(barra.getProgress()));
+     }
+-    String texto = !terminado && video.isPlaying() ? "Pausar" : "Reproducir";
++    String texto = !terminado && video.isPlaying() ? "Pause" : "Play";
+     if (!texto.contentEquals(accion.getText())) {
+       accion.setText(texto);
+       accion.setContentDescription(texto);
+diff --git a/android/java/Deshacer.java b/android/java/Deshacer.java
+index 29f3604..ecc1f1e 100644
+--- a/android/java/Deshacer.java
++++ b/android/java/Deshacer.java
+@@ -29,20 +29,20 @@ class Deshacer {
+     }
+     public void mover(File a, File b) throws Exception {
+       if ("conflict".equals(Motor.call("move", a, b.getPath(), "")))
+-        throw new IOException("Destino ocupado · " + b);
++        throw new IOException("Destination occupied · " + b);
+     }
+   };
+   void registrar(Cambios c) {
+     ocultar();
+     redo.clear();
+     if (c.stamp == null) {
+-      m.msg("Operación terminada sin opción de deshacer");
++      m.msg("Operation finished (cannot undo)");
+       return;
+     }
+     undo.push(c);
+     if (undo.size() > 40)
+       undo.removeLast();
+-    mostrar("Deshacer", () -> run(false));
++    mostrar("Undo", () -> run(false));
+   }
+ 
+   void mostrar(String texto, Runnable accion) {
+@@ -79,11 +79,11 @@ class Deshacer {
+     ocultar();
+     Deque<Cambios> from = again ? redo : undo;
+     if (from.isEmpty()) {
+-      m.msg("Sin cambios pendientes");
++      m.msg("Nothing to undo");
+       return;
+     }
+     Cambios c = from.peek();
+-    m.ops.job(again ? "Rehaciendo" : "Deshaciendo", () -> {
++    m.ops.job(again ? "Redoing" : "Undoing", () -> {
+       Map<File, File> map = c.aplicar(m.volumes(), mover);
+       m.tags.move(map);
+       return () -> {
+@@ -91,23 +91,23 @@ class Deshacer {
+         if (c.stamp != null)
+           (again ? undo : redo).push(c);
+         else
+-          m.msg("Operación terminada sin historial");
++          m.msg("Operation finished (no history)");
+         m.enter(m.dir);
+         if (c.stamp != null)
+-          mostrar(again ? "Deshacer" : "Rehacer", () -> run(!again));
++          mostrar(again ? "Undo" : "Redo", () -> run(!again));
+       };
+     });
+   }
+   void rename() {
+     List<File> files = new ArrayList<>(m.selected);
+-    Marco.Sheet options = m.new Sheet("Renombrar varios");
++    Marco.Sheet options = m.new Sheet("Batch rename");
+     for (String mode :
+-        new String[] {"Reemplazar texto", "Agregar texto", "Numerar", "Nombres individuales"}) {
++        new String[] {"Replace text", "Add text", "Number", "Individual names"}) {
+       options.item(mode, () -> {
+         Marco.Sheet s = m.new Sheet(mode);
+         EditText a = new EditText(m.ui), b = new EditText(m.ui);
+-        m.estiloCampo(a, mode.startsWith("R") ? "Buscar" : "Texto");
+-        if (mode.startsWith("Nombres")) {
++        m.estiloCampo(a, mode.startsWith("R") ? "Find" : "Text");
++        if (mode.startsWith("Names")) {
+           StringBuilder lines = new StringBuilder();
+           for (File f : files) lines.append(f.getName()).append("\n");
+           a.setText(lines);
+@@ -116,15 +116,15 @@ class Deshacer {
+         lp.setMargins(0, m.dp(6), 0, m.dp(6));
+         s.body.addView(a, lp);
+         if (mode.startsWith("R")) {
+-          m.estiloCampo(b, "Sustituir por");
++          m.estiloCampo(b, "Replace with");
+           LinearLayout.LayoutParams lpb = new LinearLayout.LayoutParams(Marco.F, Marco.W);
+           lpb.setMargins(0, 0, 0, m.dp(6));
+           s.body.addView(b, lpb);
+         }
+-        s.action("Vista previa", () -> {
++        s.action("Preview", () -> {
+           String x = a.getText().toString(), y = b.getText().toString();
+           String[] lines = x.split("\n");
+-          Marco.Sheet check = m.new Sheet("Vista previa");
++          Marco.Sheet check = m.new Sheet("Preview");
+           Map<File, File> plan = new LinkedHashMap<>();
+           int i = 0;
+           StringBuilder text = new StringBuilder();
+@@ -133,13 +133,13 @@ class Deshacer {
+             int dot = old.lastIndexOf('.');
+             if (dot < 1)
+               dot = old.length();
+-            String name = mode.startsWith("Nombres") ? (i < lines.length ? lines[i] : "")
++            String name = mode.startsWith("Names") ? (i < lines.length ? lines[i] : "")
+                 : mode.startsWith("R")               ? old.replace(x, y)
+                 : mode.startsWith("A")               ? x + old
+                                                      : x + (i + 1) + old.substring(dot);
+             if (!Reglas.nombre(name) || !Reglas.visible(name, true)
+                 || name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255) {
+-              m.msg("Nombre inválido");
++              m.msg("Invalid name");
+               return;
+             }
+             text.append(old + " → " + name + "\n");
+@@ -147,7 +147,7 @@ class Deshacer {
+             i++;
+           }
+           check.body.addView(m.label(text.toString()));
+-          check.action("Aceptar", () -> m.ops.job("Renombrando", () -> {
++          check.action("OK", () -> m.ops.job("Renaming", () -> {
+             Cambios.lote(plan, mover);
+             m.tags.move(plan);
+             Cambios c = new Cambios("lote", plan);
+diff --git a/android/java/Diseno.java b/android/java/Diseno.java
+index c3b29b3..c495b6a 100644
+--- a/android/java/Diseno.java
++++ b/android/java/Diseno.java
+@@ -19,28 +19,28 @@ class Diseno {
+     switch (n) {
+       case "Download":
+       case "Downloads":
+-        return "Descargas";
++        return "Downloads";
+       case "Documents":
+-        return "Documentos";
++        return "Documents";
+       case "Pictures":
+-        return "Imágenes";
++        return "Pictures";
+       case "Camera":
+-        return "Cámara";
++        return "Camera";
+       case "Movies":
+       case "Videos":
+         return "Videos";
+       case "Music":
+-        return "Música";
++        return "Music";
+       case "Screenshots":
+-        return "Capturas";
++        return "Screenshots";
+       case "Recordings":
+-        return "Grabaciones";
++        return "Recordings";
+       case "Ringtones":
+-        return "Tonos";
++        return "Ringtones";
+       case "Projects":
+-        return "Proyectos";
++        return "Projects";
+       case "Work":
+-        return "Trabajo";
++        return "Work";
+       default:
+         return n;
+     }
+@@ -49,20 +49,20 @@ class Diseno {
+     String s = nombre(n);
+     switch (s) {
+       case "DCIM":
+-        return "Cámara";
+-      case "Capturas":
+-        return "Imágenes";
+-      case "Tonos":
+-      case "Grabaciones":
++        return "Camera";
++      case "Screenshots":
++        return "Pictures";
++      case "Ringtones":
++      case "Recordings":
+       case "Podcasts":
+-        return "Música";
+-      case "Cámara":
+-      case "Descargas":
+-      case "Documentos":
+-      case "Imágenes":
+-      case "Música":
+-      case "Proyectos":
+-      case "Trabajo":
++        return "Music";
++      case "Camera":
++      case "Downloads":
++      case "Documents":
++      case "Pictures":
++      case "Music":
++      case "Projects":
++      case "Work":
+       case "Videos":
+       case "WhatsApp":
+         return s;
+@@ -78,6 +78,6 @@ class Diseno {
+     return total;
+   }
+   static String cantidad(int n) {
+-    return String.format(Locale.US, "%,d", n) + (n == 1 ? " elemento" : " elementos");
++    return String.format(Locale.US, "%,d", n) + (n == 1 ? " item" : " items");
+   }
+ }
+diff --git a/android/java/Entrada.java b/android/java/Entrada.java
+index 2d87219..6077a46 100644
+--- a/android/java/Entrada.java
++++ b/android/java/Entrada.java
+@@ -18,7 +18,7 @@ class Entrada {
+     size = time = 0;
+     date = "";
+     name = f.getName();
+-    type = folder ? "Carpeta" : "Archivo";
++    type = folder ? "Folder" : "File";
+   }
+   Entrada(File f, int depth) {
+     file = f;
+@@ -28,8 +28,8 @@ class Entrada {
+     size = f.length();
+     time = f.lastModified();
+     date = dates.get().format(new Date(time));
+-    type = folder            ? "Carpeta"
++    type = folder            ? "Folder"
+         : name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT)
+-                             : "Archivo";
++                             : "File";
+   }
+ }
+diff --git a/android/java/Estado.java b/android/java/Estado.java
+index e3feb57..42e3ba4 100644
+--- a/android/java/Estado.java
++++ b/android/java/Estado.java
+@@ -39,7 +39,7 @@ class Estado implements Serializable {
+     if (g == 2)
+       return months.get().format(new Date(time));
+     if (g == 3)
+-      return size < 1048576 ? "Menos de 1 MiB" : size < 104857600 ? "1 a 100 MiB" : "100 MiB o más";
++      return size < 1048576 ? "Under 1 MiB" : size < 104857600 ? "1 to 100 MiB" : "100 MiB or more";
+     return "";
+   }
+ }
+diff --git a/android/java/Etiquetas.java b/android/java/Etiquetas.java
+index eb635af..4f72cc9 100644
+--- a/android/java/Etiquetas.java
++++ b/android/java/Etiquetas.java
+@@ -8,7 +8,7 @@ import java.util.*;
+ class Etiquetas {
+   Main m;
+   SharedPreferences p;
+-  String[] names = {"Rojo", "Naranja", "Amarillo", "Verde", "Azul", "Morado", "Gris"};
++  String[] names = {"Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"};
+   int[] colors = {
+       0xffed4848, 0xffff9030, 0xffdeb500, 0xff3ab975, 0xff429af0, 0xffa565de, 0xff93989a};
+   volatile Map<File, Integer> data = new HashMap<>();
+@@ -50,7 +50,7 @@ class Etiquetas {
+     save(Cambios.remap(data, map));
+   }
+   void edit() {
+-    Marco.Sheet s = m.new Sheet("Etiquetas");
++    Marco.Sheet s = m.new Sheet("Tags");
+     for (int i = 0; i < 7; i++) {
+       int n = i, bit = 1 << i;
+       LinearLayout row = m.box(true);
+@@ -62,9 +62,9 @@ class Etiquetas {
+       c.setContentDescription(names[i]);
+       c.setOnCheckedChangeListener((v, on) -> toggle(bit, on));
+       m.flex(row, c);
+-      row.addView(m.button("Editar nombre", () -> {
++      row.addView(m.button("Edit name", () -> {
+         s.dialog.dismiss();
+-        m.input("Etiqueta", names[n], x -> {
++        m.input("Tag", names[n], x -> {
+           names[n] = x;
+           p.edit().putString("" + n, x).apply();
+           m.refresh();
+@@ -73,7 +73,7 @@ class Etiquetas {
+       s.body.addView(row);
+     }
+     s.dialog.setOnDismissListener(d -> m.refresh());
+-    s.action("Cerrar", () -> {});
++    s.action("Close", () -> {});
+     s.open();
+   }
+   synchronized void toggle(int bit, boolean on) {
+diff --git a/android/java/Galeria.java b/android/java/Galeria.java
+index 852fd5d..2ee250d 100644
+--- a/android/java/Galeria.java
++++ b/android/java/Galeria.java
+@@ -7,7 +7,7 @@ class Galeria {
+     LinearLayout l = m.box(false);
+     m.content.addView(l, -1, -1);
+     if (rows.isEmpty()) {
+-      l.addView(m.label("Sin elementos"));
++      l.addView(m.label("No items"));
+       return;
+     }
+     FrameLayout frame = new FrameLayout(m.ui);
+@@ -47,7 +47,7 @@ class Galeria {
+           m.clear();
+           m.update();
+           frame.removeAllViews();
+-          info.setText("Android restringe el acceso a esta carpeta");
++          info.setText("Android restricts access to this folder");
+           return;
+         }
+         m.clear();
+diff --git a/android/java/Main.java b/android/java/Main.java
+index 42ca8bf..b03a4d3 100644
+--- a/android/java/Main.java
++++ b/android/java/Main.java
+@@ -95,12 +95,12 @@ public class Main extends Marco {
+     cargarTema();
+     palette();
+     mode = 2;
+-    show(label("Cargando Archivos…"));
++    show(label("Loading Files…"));
+     disk.execute(() -> {
+       Motor.control(2);
+       prefs = getSharedPreferences("favoritos", 0);
+       prefs.getAll();
+-      trash = new File(getFilesDir(), "Papelera");
++      trash = new File(getFilesDir(), "Trash");
+       try {
+         trash = trash.getCanonicalFile();
+       } catch (IOException ignored) {
+@@ -154,11 +154,11 @@ public class Main extends Marco {
+   }
+   String name(File f) {
+     if (f.equals(recent))
+-      return "Recientes";
++      return "Recent";
+     if (tags.index(f) >= 0)
+       return tags.names[tags.index(f)];
+-    return f.equals(trash) ? "Papelera"
+-        : f.equals(home)   ? "Almacenamiento interno"
++    return f.equals(trash) ? "Trash"
++        : f.equals(home)   ? "Internal storage"
+                            : Diseno.nombre(f.getName());
+   }
+   String bytes(long n) {
+@@ -171,7 +171,7 @@ public class Main extends Marco {
+   }
+   void go(File f) {
+     if (Reglas.bloqueado(f.getPath())) {
+-      msg("No disponible. Android restringe el acceso a los datos privados de otras aplicaciones.");
++      msg("Unavailable. Android restricts access to other apps' private data.");
+       return;
+     }
+     if (!dir.equals(f)) {
+@@ -253,17 +253,17 @@ public class Main extends Marco {
+     l.setPadding(dp(8), dp(4), dp(8), dp(8));
+     if (dialog == null) {
+       LinearLayout head = box(true);
+-      TextView title = title("Archivos");
++      TextView title = title("Files");
+       title.setTextSize(23);
+       flex(head, title);
+-      head.addView(tool("Ocultar lateral", true, this::toggle));
++      head.addView(tool("Hide sidebar", true, this::toggle));
+       l.addView(head);
+     }
+-    l.addView(section("Favoritos"));
+-    link(l, dialog, "Recientes", recent);
++    l.addView(section("Favorites"));
++    link(l, dialog, "Recent", recent);
+     favorites(l, dialog);
+     rule(l);
+-    l.addView(section("Ubicaciones"));
++    l.addView(section("Locations"));
+     link(l, dialog, name(home), home);
+     if (Build.VERSION.SDK_INT >= 30) {
+       for (StorageVolume v : getSystemService(StorageManager.class).getStorageVolumes())
+@@ -280,7 +280,7 @@ public class Main extends Marco {
+         try {
+           startActivity(drive);
+         } catch (Exception e) {
+-          msg("Drive no disponible");
++          msg("Drive unavailable");
+         }
+       });
+       v.setTextColor(ink);
+@@ -288,15 +288,15 @@ public class Main extends Marco {
+       v.setTextSize(14);
+       v.setPadding(dp(12), dp(5), dp(9), dp(5));
+       v.setMinHeight(dp(wide ? 34 : 44));
+-      v.setCompoundDrawables(driveIcon, null, new Simbolo("Adelante", tema.sub, dp(11)), null);
++      v.setCompoundDrawables(driveIcon, null, new Simbolo("Forward", tema.sub, dp(11)), null);
+       v.setCompoundDrawablePadding(dp(9));
+       l.addView(v, F, W);
+     }
+-    link(l, dialog, "Papelera", trash);
++    link(l, dialog, "Trash", trash);
+     rule(l);
+-    l.addView(section("Etiquetas"));
++    l.addView(section("Tags"));
+     colors(l, dialog);
+-    TextView info = button("Acerca de", this::about);
++    TextView info = button("About", this::about);
+     info.setTextColor(tema.blueOnTint);
+     info.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+     l.addView(info);
+@@ -306,7 +306,7 @@ public class Main extends Marco {
+   void bottom(LinearLayout main) {
+     LinearLayout row = box(true);
+     row.setBackgroundColor(panel);
+-    String[] sections = {"Recientes", "Explorar", "Favoritos", "Etiquetas"};
++    String[] sections = {"Recent", "Browse", "Favorites", "Tags"};
+     int active = dir.equals(recent) ? 0 : tags.index(dir) >= 0 ? 3 : favorite() ? 2 : 1;
+     for (int i = 0; i < 4; i++) {
+       int n = i;
+@@ -343,14 +343,14 @@ public class Main extends Marco {
+     });
+     v.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+     int color = tags.index(f);
+-    String icon = color >= 0                 ? "Punto"
+-        : f.equals(home)                     ? "Teléfono"
+-        : "/storage".equals(f.getParent()) ? "Disco"
++    String icon = color >= 0                 ? "Dot"
++        : f.equals(home)                     ? "Phone"
++        : "/storage".equals(f.getParent()) ? "Drive"
+                                              : s;
+     v.setTextColor(ink);
+     v.setTextSize(14);
+     v.setCompoundDrawables(new Simbolo(icon, color < 0 ? blue : tags.colors[color], dp(21)), null,
+-        new Simbolo("Adelante", tema.sub, dp(11)), null);
++        new Simbolo("Forward", tema.sub, dp(11)), null);
+     v.setCompoundDrawablePadding(dp(9));
+     v.setPadding(dp(12), dp(5), dp(9), dp(5));
+     v.setMinHeight(dp(wide ? 34 : 44));
+@@ -368,7 +368,7 @@ public class Main extends Marco {
+       try (InputStream in = getAssets().open("NOTICE")) {
+         String data = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next();
+         runOnUiThread(() -> {
+-          Sheet s = new Sheet("Archivos · 1.4.2");
++          Sheet s = new Sheet("Files · 1.4.2");
+           s.body.addView(label(data));
+           s.open();
+         });
+@@ -413,41 +413,41 @@ public class Main extends Marco {
+     main.setFocusableInTouchMode(true);
+     main.requestFocus();
+     if (!wide)
+-      top.addView(tool("Menú", true, () -> {
+-        Sheet s = new Sheet("Archivos");
++      top.addView(tool("Menu", true, () -> {
++        Sheet s = new Sheet("Files");
+         side(s.body, s.dialog);
+         s.open();
+         s.dialog.getWindow().setGravity(Gravity.START);
+       }));
+     else {
+       if (collapsed)
+-        top.addView(tool("Mostrar lateral", true, this::toggle));
+-      top.addView(tool("Atrás", !back.isEmpty(), () -> history(true)));
+-      top.addView(tool("Adelante", !forward.isEmpty(), () -> history(false)));
++        top.addView(tool("Show sidebar", true, this::toggle));
++      top.addView(tool("Back", !back.isEmpty(), () -> history(true)));
++      top.addView(tool("Forward", !forward.isEmpty(), () -> history(false)));
+       View divider = new View(ui);
+       divider.setBackgroundColor(tema.line);
+       top.addView(divider, dp(1), dp(20));
+     }
+-    TextView t = title(wide ? name(dir) : "Archivos");
++    TextView t = title(wide ? name(dir) : "Files");
+     t.setTextSize(wide ? 20 : 21);
+     t.setMaxLines(2);
+     t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+     flex(top, t);
+-    TextView create = tool("Nueva carpeta", true, ops::folder);
++    TextView create = tool("New folder", true, ops::folder);
+     create.setVisibility(View.GONE);
+     top.addView(create);
+-    top.addView(tool("Más", true, () -> ops.menu(focus)));
++    top.addView(tool("More", true, () -> ops.menu(focus)));
+     top.setMinimumHeight(dp(wide ? 50 : 48));
+     main.addView(top);
+     tabs.bar(main);
+     EditText field = new EditText(ui);
+     find = field;
+-    estiloCampo(field, "Buscar archivos");
++    estiloCampo(field, "Search files");
+     field.setTextSize(15);
+     field.setSingleLine();
+     field.setPadding(dp(14), dp(6), dp(10), dp(6));
+     field.setMinHeight(dp(36));
+-    badge(field, "Buscar", tema.sub);
++    badge(field, "Search", tema.sub);
+     field.setOnClickListener(x -> {
+       field.requestFocus();
+       getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(field, 0);
+@@ -465,9 +465,9 @@ public class Main extends Marco {
+     if (!wide || !dir.equals(home)) {
+       LinearLayout trail = box(true);
+       if (!wide && !collection && !bin()) {
+-        TextView device = button("Mi dispositivo  ›", () -> go(home));
++        TextView device = button("My device  ›", () -> go(home));
+         device.setTextColor(ink);
+-        badge(device, "Teléfono", blue);
++        badge(device, "Phone", blue);
+         trail.addView(device);
+       }
+       for (File f : path()) {
+@@ -484,12 +484,12 @@ public class Main extends Marco {
+     LinearLayout segment = box(true);
+     segment.setBackground(bordered(panel, tema.line, 9));
+     for (int i : new int[] {2, 1}) {
+-      TextView v = tool(i == 2 ? "Iconos" : "Lista", true, () -> {
++      TextView v = tool(i == 2 ? "Icons" : "List", true, () -> {
+         mode = i;
+         refresh();
+       });
+       v.setCompoundDrawables(null,
+-          new Simbolo(i == 2 ? "Iconos" : "Lista", requested == i ? tema.onSelect : ink, dp(17)),
++          new Simbolo(i == 2 ? "Icons" : "List", requested == i ? tema.onSelect : ink, dp(17)),
+           null, null);
+       v.setPadding(0, dp(5), 0, 0);
+       if (requested == i)
+@@ -497,10 +497,10 @@ public class Main extends Marco {
+       segment.addView(v, dp(44), dp(28));
+     }
+     TextView orderButton = button(
+-        new String[] {"Nombre", "Fecha", "Tamaño", "Tipo"}[sort] + (desc ? " ↓" : " ↑"), () -> {
+-          Sheet s = new Sheet("Ordenar por");
++        new String[] {"Name", "Date", "Size", "Type"}[sort] + (desc ? " ↓" : " ↑"), () -> {
++          Sheet s = new Sheet("Sort by");
+           int j = 0;
+-          for (String key : new String[] {"Nombre", "Fecha", "Tamaño", "Tipo"}) {
++          for (String key : new String[] {"Name", "Date", "Size", "Type"}) {
+             int k = j++;
+             s.item(key + (sort == k ? (desc ? " ↓" : " ↑") : ""), () -> {
+               desc = sort == k && !desc;
+@@ -521,7 +521,7 @@ public class Main extends Marco {
+     local = null;
+     content = box(true);
+     flex(main, content);
+-    status = label("Leyendo…");
++    status = label("Loading…");
+     status.setGravity(Gravity.CENTER);
+     status.setTextColor(gray());
+     status.setTextSize(12);
+@@ -531,7 +531,7 @@ public class Main extends Marco {
+       ops.canceled = true;
+       Motor.control(1);
+     });
+-    progress.setContentDescription("Cancelar operación");
++    progress.setContentDescription("Cancel operation");
+     progress.setVisibility(View.GONE);
+     main.addView(progress);
+     footer = box(false);
+@@ -596,7 +596,7 @@ public class Main extends Marco {
+               create.setVisibility(View.VISIBLE);
+             if (compressed != null) {
+               segment.setVisibility(View.GONE);
+-              t.setText(name(dir) + " · Solo lectura");
++              t.setText(name(dir) + " · Read only");
+             }
+             local = all.get(all.size() - 1);
+             available = free;
+@@ -608,7 +608,7 @@ public class Main extends Marco {
+       } catch (Exception e) {
+         runOnUiThread(() -> {
+           if (id == generation)
+-            status.setText("No disponible · " + e.getMessage());
++            status.setText("Unavailable · " + e.getMessage());
+         });
+       }
+     });
+@@ -835,7 +835,7 @@ public class Main extends Marco {
+     boolean blocked = Reglas.bloqueado(a.file.getPath());
+     c.name.setText(tags.dots(a.file,
+         (a.group.isEmpty() ? "" : a.group + " · ") + (a.folder ? Diseno.nombre(a.name) : a.name)
+-            + (blocked ? " · No disponible" : "")));
++            + (blocked ? " · Unavailable" : "")));
+     int lines = getResources().getConfiguration().fontScale > 1.1f ? 3 : 1;
+     if (view == 2) {
+       c.name.setLines(a.group.isEmpty() ? lines : lines + 1);
+@@ -856,7 +856,7 @@ public class Main extends Marco {
+       c.end.setTag(a);
+       c.end.setText(a.folder ? "…" : bytes(a.size));
+       if (blocked)
+-        c.end.setText("No disponible");
++        c.end.setText("Unavailable");
+       if (a.folder && !blocked)
+         thumbs.count(this, c.end, a, hidden);
+     }
+@@ -865,7 +865,7 @@ public class Main extends Marco {
+     c.arrow.setVisibility(expand ? View.VISIBLE : View.GONE);
+     c.arrow.setText(expanded.contains(a.file) ? "▾" : "▸");
+     c.arrow.setContentDescription(
+-        (expanded.contains(a.file) ? "Contraer " : "Desplegar ") + a.name);
++        (expanded.contains(a.file) ? "Collapse " : "Expand ") + a.name);
+     c.arrow.setOnClickListener(x -> {
+       if (!expanded.remove(a.file))
+         expanded.add(a.file);
+diff --git a/android/java/Marco.java b/android/java/Marco.java
+index 48fc5cd..adf1692 100644
+--- a/android/java/Marco.java
++++ b/android/java/Marco.java
+@@ -264,7 +264,7 @@ abstract class Marco extends Activity {
+         if (v instanceof TextView && actions.contains(v)) {
+           TextView t = (TextView) v;
+           t.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+-          if (java.util.Arrays.asList("Aceptar", "Eliminar", "Reemplazar", "Cerrar")
++          if (java.util.Arrays.asList("OK", "Delete", "Replace", "Close")
+                   .contains(t.getText().toString())) {
+             t.setBackground(round(tema.select));
+             t.setTextColor(tema.onSelect);
+@@ -290,14 +290,14 @@ abstract class Marco extends Activity {
+     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(F, W);
+     lp.setMargins(0, dp(6), 0, dp(8));
+     s.body.addView(t, lp);
+-    s.action("Aceptar", () -> {
++    s.action("OK", () -> {
+       String n = t.getText().toString();
+       if (Reglas.nombre(n))
+         action.accept(n);
+       else
+-        msg("Nombre no válido");
++        msg("Invalid name");
+     });
+-    s.action("Cancelar", () -> {});
++    s.action("Cancel", () -> {});
+     s.open();
+     t.requestFocus();
+     s.dialog.getWindow().setSoftInputMode(5);
+@@ -311,11 +311,11 @@ abstract class Marco extends Activity {
+     LinearLayout l = box(false);
+     l.setGravity(Gravity.CENTER);
+     l.setPadding(dp(32), 0, dp(32), 0);
+-    l.addView(title("Archivos"));
++    l.addView(title("Files"));
+     l.addView(label(
+-        "Para explorar, copiar y mover tus archivos necesitamos acceso al almacenamiento. Todo se "
+-        + "procesa en el dispositivo. Android restringe las carpetas Android/data y Android/obb."));
+-    l.addView(button("Permitir acceso a archivos", () -> {
++        "To browse, copy, and move your files we need storage access. Everything is "
++        + "processed on device. Android restricts the Android/data and Android/obb folders."));
++    l.addView(button("Allow file access", () -> {
+       if (Build.VERSION.SDK_INT >= 30) {
+         try {
+           startActivity(new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
+@@ -337,7 +337,7 @@ abstract class Marco extends Activity {
+     v.setContentDescription(name);
+     v.setCompoundDrawables(null,
+         new Simbolo(
+-            name, name.equals("Nueva carpeta") || name.endsWith("lateral") ? blue : ink, dp(22)),
++            name, name.equals("New folder") || name.endsWith("lateral") ? blue : ink, dp(22)),
+         null, null);
+     v.setPadding(0, dp(11), 0, 0);
+     v.setLayoutParams(new LinearLayout.LayoutParams(dp(wide ? 34 : 40), dp(44)));
+diff --git a/android/java/Miniaturas.java b/android/java/Miniaturas.java
+index fa17fe2..509c5c9 100644
+--- a/android/java/Miniaturas.java
++++ b/android/java/Miniaturas.java
+@@ -112,7 +112,7 @@ class Miniaturas {
+               return;
+             if (b == null) {
+               icon.setImageResource(android.R.drawable.ic_dialog_alert);
+-              icon.setContentDescription("Vista no disponible");
++              icon.setContentDescription("Preview unavailable");
+             } else {
+               icon.setImageBitmap(b);
+               icon.setAlpha(.45f);
+@@ -240,13 +240,13 @@ class Miniaturas {
+     conteos.pedir(key, label, false, signal -> {
+       String[] children = a.file.list();
+       String text =
+-          children == null ? "No disponible" : Diseno.cantidad(Diseno.contar(children, hidden));
++          children == null ? "Unavailable" : Diseno.cantidad(Diseno.contar(children, hidden));
+       if (children != null)
+         counts.put(key, text);
+       return text;
+     }, text -> m.runOnUiThread(() -> {
+       if (label.getTag() == a)
+-        label.setText(text == null ? "No disponible" : text);
++        label.setText(text == null ? "Unavailable" : text);
+     }));
+   }
+   Bitmap media(Bitmap source, boolean video, boolean wide, long seconds) {
+@@ -359,7 +359,7 @@ class Miniaturas {
+     icon.removeOnAttachStateChangeListener(ciclo);
+     icon.setTag(a);
+     icon.setContentDescription(null);
+-    String kind = a.folder ? "Carpeta" : Reglas.tipo(a.type);
++    String kind = a.folder ? "Folder" : Reglas.tipo(a.type);
+     int color = new int[] {0xffc44d55, 0xff367ac0, 0xff14866c, 0xff9750b8,
+         0xffbc661d}[Math.floorMod(kind.hashCode(), 5)];
+     if (a.folder) {
+diff --git a/android/java/Motor.java b/android/java/Motor.java
+index 9d36b54..bbb359c 100644
+--- a/android/java/Motor.java
++++ b/android/java/Motor.java
+@@ -12,7 +12,7 @@ final class Motor {
+     JSONArray a = new JSONArray().put(op).put(src.getAbsolutePath()).put(dest).put(policy);
+     byte[] result = run(a.toString().getBytes(StandardCharsets.UTF_8));
+     if (result == null)
+-      throw new IOException("Fallo interno del motor");
++      throw new IOException("Internal engine error");
+     JSONObject obj = new JSONObject(new String(result, StandardCharsets.UTF_8));
+     if (obj.has("error"))
+       throw new IOException(obj.getString("error"));
+diff --git a/android/java/Pantalla.java b/android/java/Pantalla.java
+index a754619..7853c25 100644
+--- a/android/java/Pantalla.java
++++ b/android/java/Pantalla.java
+@@ -73,7 +73,7 @@ class Pantalla implements View.OnAttachStateChangeListener {
+     v.setAlpha(1f);
+     if (b == null) {
+       v.setImageResource(android.R.drawable.ic_dialog_alert);
+-      v.setContentDescription("Imagen no disponible");
++      v.setContentDescription("Image unavailable");
+     } else
+       v.setImageBitmap(b);
+   }
+diff --git a/android/java/Papelera.java b/android/java/Papelera.java
+index dba9136..496e59d 100644
+--- a/android/java/Papelera.java
++++ b/android/java/Papelera.java
+@@ -11,12 +11,12 @@ final class Papelera {
+     for (File v : volumes)
+       if (src.toPath().startsWith(v.toPath()) && !src.equals(v))
+         return new File(v, NOMBRE);
+-    throw new IOException("Volumen no disponible");
++    throw new IOException("Volume unavailable");
+   }
+   static File preparar(File raiz, File origen) throws IOException {
+     Files.createDirectories(raiz.toPath());
+     if (Files.isSymbolicLink(raiz.toPath()))
+-      throw new IOException("Papelera inválida");
++      throw new IOException("Invalid Trash folder");
+     new File(raiz, ".nomedia").createNewFile();
+     File id = new File(raiz, UUID.randomUUID().toString());
+     File datos = new File(id, "datos");
+@@ -24,7 +24,7 @@ final class Papelera {
+     Files.createDirectory(id.toPath());
+     try {
+       if (!datos.mkdir())
+-        throw new IOException("No se pudo preparar la Papelera");
++        throw new IOException("Could not prepare Trash");
+       try (FileOutputStream out = new FileOutputStream(new File(id, "ruta"))) {
+         out.write(origen.getAbsolutePath().getBytes(UTF_8));
+         out.getFD().sync();
+@@ -41,14 +41,14 @@ final class Papelera {
+     File id = elemento.getParentFile().getParentFile();
+     File f = new File(new String(Files.readAllBytes(new File(id, "ruta").toPath()), UTF_8));
+     if (!f.isAbsolute() || !f.getName().equals(elemento.getName()))
+-      throw new IOException("Ruta de restauración dañada");
++      throw new IOException("Corrupted restore path");
+     File bin = id.getParentFile();
+     if (bin.getName().equals(NOMBRE)
+         && (!f.toPath().startsWith(bin.getParentFile().toPath())
+             || f.toPath().startsWith(bin.toPath())))
+-      throw new IOException("Volumen incorrecto");
++      throw new IOException("Wrong volume");
+     if (!f.getCanonicalFile().equals(f) || Reglas.bloqueado(f.getPath()))
+-      throw new IOException("Ruta no válida");
++      throw new IOException("Invalid path");
+     Files.createDirectories(f.getParentFile().toPath());
+     return f;
+   }
+diff --git a/android/java/Pestanas.java b/android/java/Pestanas.java
+index 3eb827e..151ea0b 100644
+--- a/android/java/Pestanas.java
++++ b/android/java/Pestanas.java
+@@ -56,7 +56,7 @@ class Pestanas {
+           .putString("tabs", Base64.encodeToString(bytes.toByteArray(), 2))
+           .apply();
+     } catch (Exception e) {
+-      m.msg("No se pudieron guardar las pestañas");
++      m.msg("Could not save tabs");
+     }
+   }
+   void apply() {
+@@ -114,7 +114,7 @@ class Pestanas {
+       row.addView(v);
+       if (n == i) {
+         TextView x = m.button("×", this::close);
+-        x.setContentDescription("Cerrar pestaña");
++        x.setContentDescription("Close tab");
+         row.addView(x);
+       }
+     }
+diff --git a/android/java/Rapida.java b/android/java/Rapida.java
+index 82c59ac..010127e 100644
+--- a/android/java/Rapida.java
++++ b/android/java/Rapida.java
+@@ -140,7 +140,7 @@ class Rapida {
+     nombre.setSingleLine();
+     nombre.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+     m.flex(head, nombre);
+-    TextView cerrar = m.button("Cerrar", this::close);
++    TextView cerrar = m.button("Close", this::close);
+     cerrar.setSingleLine();
+     head.addView(cerrar);
+     body.addView(head, Marco.F, Marco.W);
+@@ -186,7 +186,7 @@ class Rapida {
+         controls.cerrar();
+         frame.removeView(cartel);
+         frame.removeView(espera);
+-        frame.addView(m.label("No se puede reproducir"));
++        frame.addView(m.label("Cannot play"));
+         return true;
+       });
+       player.start();
+@@ -227,7 +227,7 @@ class Rapida {
+       if (a.type.equals("PDF")) {
+         LinearLayout pages = m.box(true);
+         pages.setGravity(Gravity.CENTER_VERTICAL);
+-        prevPage = m.button("Página anterior", () -> {
++        prevPage = m.button("Previous page", () -> {
+           if (page > 0)
+             load(a, page - 1);
+         });
+@@ -240,7 +240,7 @@ class Rapida {
+         pageLabel.setGravity(Gravity.CENTER);
+         pageLabel.setTextColor(m.tema.sub);
+         pageLabel.setPadding(m.dp(6), m.dp(8), m.dp(6), m.dp(8));
+-        nextPage = m.button("Página siguiente", () -> {
++        nextPage = m.button("Next page", () -> {
+           if (page + 1 < pageCount)
+             load(a, page + 1);
+         });
+@@ -259,7 +259,7 @@ class Rapida {
+       } else
+         m.pantalla.mostrar(image, rows, index);
+     } else if (Reglas.comprimido(a.name)) {
+-      TextView t = m.label("Leyendo…");
++      TextView t = m.label("Loading…");
+       m.flex(body, m.scroll(t));
+       int id = version;
+       m.previewPool.execute(() -> {
+@@ -272,17 +272,17 @@ class Rapida {
+               t.setText(s);
+           });
+         } catch (Exception e) {
+-          m.runOnUiThread(() -> t.setText("Contenido no disponible"));
++          m.runOnUiThread(() -> t.setText("Content unavailable"));
+         }
+       });
+     } else
+       m.flex(body, m.ops.preview(a));
+     bar.setGravity(Gravity.CENTER);
+-    bar.addView(m.button("Anterior", () -> next(-1)));
+-    bar.addView(m.button("Siguiente", () -> next(1)));
++    bar.addView(m.button("Previous", () -> next(-1)));
++    bar.addView(m.button("Next", () -> next(1)));
+     if (!a.folder) {
+-      bar.addView(m.button("Abrir", () -> m.ops.open(a, false)));
+-      bar.addView(m.button("Compartir", () -> m.ops.open(a, true)));
++      bar.addView(m.button("Open", () -> m.ops.open(a, false)));
++      bar.addView(m.button("Share", () -> m.ops.open(a, true)));
+     }
+     HorizontalScrollView nav = m.strip(bar);
+     nav.setFillViewport(true);
+@@ -341,7 +341,7 @@ class Rapida {
+       } catch (Exception e) {
+         m.runOnUiThread(() -> {
+           if (id == version)
+-            m.msg("Página o imagen no disponible");
++            m.msg("Page or image unavailable");
+         });
+       }
+     });
+diff --git a/android/java/Recientes.java b/android/java/Recientes.java
+index 7c5ef3c..5f60095 100644
+--- a/android/java/Recientes.java
++++ b/android/java/Recientes.java
+@@ -11,7 +11,7 @@ class Recientes {
+              new String[] {Long.toString(System.currentTimeMillis() / 1000 - 30L * 86400)},
+              "date_modified DESC")) {
+       if (c == null)
+-        throw new java.io.IOException("Índice de medios no disponible");
++        throw new java.io.IOException("Media index unavailable");
+       while (rows.size() < 200 && c.moveToNext()) {
+         String path = c.getString(0);
+         if (path == null || Reglas.bloqueado(path) || path.contains("/" + Papelera.NOMBRE + "/")
+diff --git a/android/java/Reglas.java b/android/java/Reglas.java
+index 47e2026..62311b5 100644
+--- a/android/java/Reglas.java
++++ b/android/java/Reglas.java
+@@ -13,11 +13,11 @@ class Reglas {
+   }
+ 
+   static String seleccionados(int n) {
+-    return n == 1 ? "1 seleccionado" : n + " seleccionados";
++    return n == 1 ? "1 selected" : n + " selected";
+   }
+ 
+   static String procesados(int n) {
+-    return n == 1 ? "1 elemento procesado" : n + " elementos procesados";
++    return n == 1 ? "1 item processed" : n + " items processed";
+   }
+ 
+   static final int DEMORA = 1000;
+diff --git a/android/java/Simbolo.java b/android/java/Simbolo.java
+index d616854..82041cf 100644
+--- a/android/java/Simbolo.java
++++ b/android/java/Simbolo.java
+@@ -25,41 +25,41 @@ final class Simbolo extends Drawable {
+     c.translate(getBounds().left, getBounds().top);
+     c.scale(getBounds().width() / 24f, getBounds().height() / 24f);
+     switch (kind) {
+-      case "Punto":
++      case "Dot":
+         p.setStyle(Paint.Style.FILL);
+         c.drawCircle(12, 12, 7, p);
+         break;
+-      case "Menú":
++      case "Menu":
+         for (int y = 6; y <= 18; y += 6) line(c, 3, y, 21, y);
+         break;
+-      case "Ocultar lateral":
+-      case "Mostrar lateral":
++      case "Hide sidebar":
++      case "Show sidebar":
+         c.drawRoundRect(2, 4, 22, 20, 3, 3, p);
+         line(c, 9, 7, 9, 17);
+         break;
+-      case "Teléfono":
++      case "Phone":
+         c.drawRoundRect(6, 2, 18, 22, 2, 2, p);
+         line(c, 11, 19, 13, 19);
+         break;
+-      case "Recientes":
++      case "Recent":
+         c.drawCircle(12, 12, 10, p);
+         line(c, 12, 6, 12, 12, 17, 15);
+         break;
+-      case "Favoritos":
++      case "Favorites":
+         line(c, 12, 2, 15, 9, 22, 9, 17, 14, 19, 22, 12, 18, 5, 22, 7, 14, 2, 9, 9, 9, 12, 2);
+         break;
+-      case "Etiquetas":
++      case "Tags":
+         line(c, 2, 14, 14, 2, 22, 2, 22, 10, 10, 22, 2, 14);
+         c.drawCircle(17, 7, 1, p);
+         break;
+-      case "Proyectos":
++      case "Projects":
+         line(c, 12, 2, 12, 4);
+         c.drawCircle(12, 7, 3, p);
+         line(c, 10, 10, 4, 22);
+         line(c, 14, 10, 20, 22);
+         line(c, 8, 15, 16, 15);
+         break;
+-      case "Trabajo":
++      case "Work":
+         c.drawRoundRect(2, 7, 22, 20, 3, 3, p);
+         line(c, 8, 7, 8, 4, 16, 4, 16, 7);
+         line(c, 2, 13, 22, 13);
+@@ -74,95 +74,95 @@ final class Simbolo extends Drawable {
+         c.drawRoundRect(2, 5, 22, 19, 4, 4, p);
+         line(c, 10, 9, 15, 12, 10, 15, 10, 9);
+         break;
+-      case "Nueva carpeta":
+-      case "Explorar":
+-        if (kind.equals("Explorar"))
++      case "New folder":
++      case "Browse":
++        if (kind.equals("Browse"))
+           p.setStyle(Paint.Style.FILL);
+         line(c, 2, 6, 2, 19, 3, 21, 21, 21, 23, 19, 23, 8, 21, 6, 12, 6, 9, 4, 4, 4, 2, 6);
+-        if (kind.equals("Nueva carpeta")) {
++        if (kind.equals("New folder")) {
+           line(c, 10, 14, 16, 14);
+           line(c, 13, 11, 13, 17);
+         }
+         break;
+-      case "Atrás":
++      case "Back":
+         line(c, 15, 4, 7, 12, 15, 20);
+         break;
+-      case "Adelante":
++      case "Forward":
+         line(c, 9, 4, 17, 12, 9, 20);
+         break;
+-      case "Columnas":
++      case "Columns":
+         c.drawRoundRect(2, 4, 22, 20, 2, 2, p);
+         line(c, 9, 4, 9, 20);
+         line(c, 15, 4, 15, 20);
+         break;
+-      case "Lista":
++      case "List":
+         for (int y = 6; y <= 18; y += 6) {
+           line(c, 3, y, 5, y);
+           line(c, 9, y, 21, y);
+         }
+         break;
+-      case "Iconos":
++      case "Icons":
+         for (int x : new int[] {3, 14})
+           for (int y : new int[] {3, 14}) c.drawRoundRect(x, y, x + 7, y + 7, 1, 1, p);
+         break;
+-      case "Ordenar":
++      case "Sort":
+         line(c, 3, 6, 15, 6);
+         line(c, 3, 12, 12, 12);
+         line(c, 3, 18, 8, 18);
+         line(c, 18, 9, 18, 20);
+         line(c, 14, 16, 18, 20, 22, 16);
+         break;
+-      case "Compartir":
++      case "Share":
+         line(c, 5, 10, 5, 21, 19, 21, 19, 10);
+         line(c, 12, 14, 12, 2);
+         line(c, 7, 7, 12, 2, 17, 7);
+         break;
+-      case "Más":
++      case "More":
+         for (int y = 5; y <= 19; y += 7) c.drawCircle(12, y, 1, p);
+         break;
+-      case "Buscar":
++      case "Search":
+         c.drawCircle(10, 10, 7, p);
+         line(c, 15, 15, 21, 21);
+         break;
+-      case "Cerrar":
++      case "Close":
+         line(c, 5, 5, 19, 19);
+         line(c, 19, 5, 5, 19);
+         break;
+-      case "Descargas":
++      case "Downloads":
+         line(c, 12, 3, 12, 16);
+         line(c, 6, 10, 12, 16, 18, 10);
+         line(c, 4, 20, 20, 20);
+         break;
+-      case "Cámara":
++      case "Camera":
+         line(c, 2, 7, 7, 7, 9, 4, 15, 4, 17, 7, 22, 7, 22, 20, 2, 20, 2, 7);
+         c.drawCircle(12, 13, 4, p);
+         break;
+-      case "Galería":
+-      case "Imágenes":
++      case "Gallery":
++      case "Pictures":
+         c.drawRoundRect(2, 4, 22, 20, 2, 2, p);
+         line(c, 3, 17, 9, 11, 13, 15, 16, 12, 21, 17);
+         c.drawCircle(16, 8, 1, p);
+         break;
+-      case "Películas":
++      case "Movies":
+         c.drawRoundRect(2, 6, 16, 18, 2, 2, p);
+         line(c, 16, 10, 22, 6, 22, 18, 16, 14);
+         break;
+-      case "Música":
++      case "Music":
+         line(c, 8, 17, 8, 6, 20, 3, 20, 14);
+         c.drawCircle(5, 17, 3, p);
+         c.drawCircle(17, 14, 3, p);
+         break;
+-      case "Documentos":
++      case "Documents":
+         line(c, 5, 2, 14, 2, 19, 7, 19, 22, 5, 22, 5, 2);
+         line(c, 9, 11, 15, 11);
+         line(c, 9, 15, 15, 15);
+         break;
+-      case "Papelera":
++      case "Trash":
+         line(c, 5, 6, 7, 21, 17, 21, 19, 6);
+         line(c, 3, 6, 21, 6);
+         line(c, 9, 3, 15, 3);
+         break;
+-      case "Disco":
++      case "Drive":
+         c.drawRoundRect(2, 5, 22, 19, 3, 3, p);
+         line(c, 3, 13, 21, 13);
+         line(c, 16, 16, 18, 16);
+diff --git a/android/java/Tema.java b/android/java/Tema.java
+index cd5aa8a..c5faa09 100644
+--- a/android/java/Tema.java
++++ b/android/java/Tema.java
+@@ -105,10 +105,10 @@ final class Tema {
+   static String etiqueta(String modo) {
+     String m = normalizar(modo);
+     if (OSCURO.equals(m))
+-      return "Oscuro";
++      return "Dark";
+     if (AUTO.equals(m))
+-      return "Automático (según el teléfono)";
+-    return "Claro";
++      return "System default";
++    return "Light";
+   }
+ 
+   static Tema paleta(boolean oscuro) {
+diff --git a/android/java/Trabajo.java b/android/java/Trabajo.java
+index 1cd1628..1fdb384 100644
+--- a/android/java/Trabajo.java
++++ b/android/java/Trabajo.java
+@@ -18,11 +18,11 @@ public class Trabajo extends Service {
+     super.onCreate();
+     getSystemService(NotificationManager.class)
+         .createNotificationChannel(
+-            new NotificationChannel("op", "Operaciones", NotificationManager.IMPORTANCE_LOW));
++            new NotificationChannel("op", "Operations", NotificationManager.IMPORTANCE_LOW));
+     startForeground(1,
+         new Notification.Builder(this, "op")
+             .setSmallIcon(android.R.drawable.stat_sys_download)
+-            .setContentTitle("Archivos · Operación en curso")
++            .setContentTitle("Files · Operation in progress")
+             .build());
+   }
+   public int onStartCommand(Intent i, int flags, int id) {
+diff --git a/android/java/Vistas.java b/android/java/Vistas.java
+index 0d28224..06c9beb 100644
+--- a/android/java/Vistas.java
++++ b/android/java/Vistas.java
+@@ -22,7 +22,7 @@ class Vistas {
+     m.grids.clear();
+     if (view == 3) {
+       Galeria.show(m, m.visibleRows);
+-      m.summary = Diseno.cantidad(m.visibleRows.size()) + " · " + m.bytes(free) + " disponibles";
++      m.summary = Diseno.cantidad(m.visibleRows.size()) + " · " + m.bytes(free) + " available";
+       m.update();
+       return;
+     }
+@@ -43,7 +43,7 @@ class Vistas {
+         LinearLayout head = m.box(true);
+         head.setPadding(m.dp(5), 0, m.dp(4), 0);
+         int j = 0;
+-        for (String s : new String[] {"Nombre", "Fecha", "Tamaño", "Tipo"}) {
++        for (String s : new String[] {"Name", "Date", "Size", "Type"}) {
+           int k = j++;
+           TextView v = m.button(s + (m.sort == k ? (m.desc ? " ↓" : " ↑") : ""), () -> {
+             m.desc = m.sort == k && !m.desc;
+@@ -86,7 +86,7 @@ class Vistas {
+         }
+       });
+       if (rows.isEmpty())
+-        col.addView(m.label("Sin elementos"));
++        col.addView(m.label("No items"));
+       m.flex(col, grid);
+       line.addView(col, view == 0 ? m.dp(m.widths.getOrDefault(cols.get(i), 242)) : F, F);
+       if (view == 0) {
+@@ -140,7 +140,7 @@ class Vistas {
+           h.scrollTo(x, 0);
+       });
+     }
+-    m.summary = Diseno.cantidad(m.visibleRows.size()) + " · " + m.bytes(free) + " disponibles";
++    m.summary = Diseno.cantidad(m.visibleRows.size()) + " · " + m.bytes(free) + " available";
+     m.update();
+   }
+ }
+diff --git a/android/tests/Prueba.java b/android/tests/Prueba.java
+index fc642b1..b42ece7 100644
+--- a/android/tests/Prueba.java
++++ b/android/tests/Prueba.java
+@@ -14,10 +14,10 @@ class Motor {
+     assert Reglas.avance(25000, 10000, 30000) == 30000;
+     assert Reglas.avance(Integer.MAX_VALUE, 10000, Integer.MAX_VALUE) == Integer.MAX_VALUE;
+     assert Reglas.avance(0, 10000, -1) == 0;
+-    assert Reglas.procesados(1).equals("1 elemento procesado");
+-    assert Reglas.procesados(2).equals("2 elementos procesados");
+-    assert Reglas.seleccionados(1).equals("1 seleccionado");
+-    assert Reglas.seleccionados(0).equals("0 seleccionados");
++    assert Reglas.procesados(1).equals("1 item processed");
++    assert Reglas.procesados(2).equals("2 items processed");
++    assert Reglas.seleccionados(1).equals("1 selected");
++    assert Reglas.seleccionados(0).equals("0 selected");
+     assert Reglas.nombre("Vídeo 📁.txt");
+     for (String n : new String[] {"..", ".", "a/b", " ", "a\\b"}) assert !Reglas.nombre(n);
+     assert Reglas.bloqueado("/storage/emulated/0/Android/OBB/a");
+diff --git a/android/tests/Tanda.java b/android/tests/Tanda.java
+index 969e787..16c029e 100644
+--- a/android/tests/Tanda.java
++++ b/android/tests/Tanda.java
+@@ -83,15 +83,15 @@ class Tanda {
+               == 180;
+     });
+     test("traducciones, conteos y símbolos", () -> {
+-      assert Diseno.nombre("Download").equals("Descargas");
+-      assert Diseno.simbolo("Camera").equals("Cámara");
+-      assert Diseno.simbolo("Trabajo").equals("Trabajo");
++      assert Diseno.nombre("Download").equals("Downloads");
++      assert Diseno.simbolo("Camera").equals("Camera");
++      assert Diseno.simbolo("Trabajo").equals("Work");
+       assert Diseno.simbolo("Otra").isEmpty();
+       String[] children = {"a", "b", ".oculto", Papelera.NOMBRE};
+       assert Diseno.contar(children, false) == 2;
+       assert Diseno.contar(children, true) == 3;
+-      assert Diseno.cantidad(1253).equals("1,253 elementos");
+-      assert Diseno.cantidad(1).equals("1 elemento");
++      assert Diseno.cantidad(1253).equals("1,253 items");
++      assert Diseno.cantidad(1).equals("1 item");
+     });
+     test("registro inaccesible",
+         () -> { assert new Cambios("move", Map.of(file("a"), file("ausente"))).stamp == null; });

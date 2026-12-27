@@ -1715,7 +1715,7 @@ index fc642b1..b42ece7 100644
      for (String n : new String[] {"..", ".", "a/b", " ", "a\\b"}) assert !Reglas.nombre(n);
      assert Reglas.bloqueado("/storage/emulated/0/Android/OBB/a");
 diff --git a/android/tests/Tanda.java b/android/tests/Tanda.java
-index 969e787..16c029e 100644
+index 969e787..449f8e2 100644
 --- a/android/tests/Tanda.java
 +++ b/android/tests/Tanda.java
 @@ -83,15 +83,15 @@ class Tanda {
@@ -1727,7 +1727,7 @@ index 969e787..16c029e 100644
 -      assert Diseno.simbolo("Trabajo").equals("Trabajo");
 +      assert Diseno.nombre("Download").equals("Downloads");
 +      assert Diseno.simbolo("Camera").equals("Camera");
-+      assert Diseno.simbolo("Trabajo").equals("Work");
++      assert Diseno.simbolo("Work").equals("Work");
        assert Diseno.simbolo("Otra").isEmpty();
        String[] children = {"a", "b", ".oculto", Papelera.NOMBRE};
        assert Diseno.contar(children, false) == 2;
